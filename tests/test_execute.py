@@ -78,3 +78,44 @@ def test_execute_with_system_prompt(mock_boto3):
     call_kwargs = mock_client.converse.call_args[1]
     assert call_kwargs["system"] == [{"text": "You are a pirate"}]
     assert text == "Ahoy!"
+
+
+@patch("llm_bedrock_gpt_oss.boto3")
+def test_execute_with_conversation(mock_boto3):
+    # Setup mock
+    mock_client = MagicMock()
+    mock_boto3.client.return_value = mock_client
+    mock_client.converse.return_value = {
+        "output": {"message": {"content": [{"text": "Your name is Alice."}]}},
+        "usage": {"inputTokens": 30, "outputTokens": 10},
+    }
+
+    # Start a conversation
+    model = llm.get_model("bedrock-gpt-oss-120b")
+    conversation = model.conversation()
+
+    # First turn - mock the response
+    mock_client.converse.return_value = {
+        "output": {"message": {"content": [{"text": "Nice to meet you, Alice!"}]}},
+        "usage": {"inputTokens": 15, "outputTokens": 8},
+    }
+    response1 = conversation.prompt("My name is Alice", stream=False)
+    _ = response1.text()
+
+    # Second turn in same conversation
+    mock_client.converse.return_value = {
+        "output": {"message": {"content": [{"text": "Your name is Alice."}]}},
+        "usage": {"inputTokens": 30, "outputTokens": 10},
+    }
+    response2 = conversation.prompt("What is my name?", stream=False)
+    text2 = response2.text()
+
+    # Verify conversation history was passed
+    call_kwargs = mock_client.converse.call_args[1]
+    messages = call_kwargs["messages"]
+
+    assert len(messages) == 3
+    assert messages[0] == {"role": "user", "content": [{"text": "My name is Alice"}]}
+    assert messages[1] == {"role": "assistant", "content": [{"text": "Nice to meet you, Alice!"}]}
+    assert messages[2] == {"role": "user", "content": [{"text": "What is my name?"}]}
+    assert text2 == "Your name is Alice."

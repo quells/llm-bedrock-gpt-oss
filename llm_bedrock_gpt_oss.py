@@ -29,10 +29,25 @@ class BedrockGptOss(llm.Model):
     def __init__(self, model_id):
         self.model_id = model_id
 
+    def build_messages(self, prompt, conversation):
+        messages = []
+        if conversation:
+            for response in conversation.responses:
+                messages.append({
+                    "role": "user",
+                    "content": [{"text": response.prompt.prompt}]
+                })
+                messages.append({
+                    "role": "assistant",
+                    "content": [{"text": response.text()}]
+                })
+        messages.append({"role": "user", "content": [{"text": prompt.prompt}]})
+        return messages
+
     def execute(self, prompt, stream, response, conversation):
         client = boto3.client("bedrock-runtime")
 
-        messages = [{"role": "user", "content": [{"text": prompt.prompt}]}]
+        messages = self.build_messages(prompt, conversation)
 
         params = {
             "modelId": self.model_id,
