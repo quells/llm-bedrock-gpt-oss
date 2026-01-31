@@ -40,13 +40,19 @@ class BedrockGptOss(llm.Model):
             "inferenceConfig": {"maxTokens": prompt.options.max_tokens},
         }
 
-        if not stream:
+        if stream:
+            bedrock_response = client.converse_stream(**params)
+            response.response_json = {"stream": []}
+            for event in bedrock_response["stream"]:
+                response.response_json["stream"].append(event)
+                if "contentBlockDelta" in event:
+                    yield event["contentBlockDelta"]["delta"]["text"]
+            self.set_usage_from_stream(response)
+        else:
             bedrock_response = client.converse(**params)
             response.response_json = bedrock_response
             yield bedrock_response["output"]["message"]["content"][-1]["text"]
             self.set_usage(response)
-        else:
-            raise NotImplementedError("Streaming not yet implemented")
 
     def set_usage(self, response):
         if not hasattr(response, "set_usage"):
@@ -57,3 +63,15 @@ class BedrockGptOss(llm.Model):
                 input=usage.get("inputTokens", 0),
                 output=usage.get("outputTokens", 0),
             )
+
+    def set_usage_from_stream(self, response):
+        if not hasattr(response, "set_usage"):
+            return
+        for event in response.response_json.get("stream", []):
+            if "metadata" in event:
+                usage = event["metadata"].get("usage", {})
+                response.set_usage(
+                    input=usage.get("inputTokens", 0),
+                    output=usage.get("outputTokens", 0),
+                )
+                break

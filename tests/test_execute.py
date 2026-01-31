@@ -32,3 +32,28 @@ def test_execute_non_streaming(mock_boto3):
     assert call_kwargs["modelId"] == "openai.gpt-oss-120b-1:0"
     assert call_kwargs["messages"] == [{"role": "user", "content": [{"text": "Say hello"}]}]
     assert call_kwargs["inferenceConfig"] == {"maxTokens": 4096}
+
+
+@patch("llm_bedrock_gpt_oss.boto3")
+def test_execute_streaming(mock_boto3):
+    # Setup mock
+    mock_client = MagicMock()
+    mock_boto3.client.return_value = mock_client
+
+    # Simulate streaming events
+    mock_client.converse_stream.return_value = {
+        "stream": [
+            {"contentBlockDelta": {"delta": {"text": "Hello "}}},
+            {"contentBlockDelta": {"delta": {"text": "world!"}}},
+            {"metadata": {"usage": {"inputTokens": 10, "outputTokens": 5}}},
+        ]
+    }
+
+    # Execute
+    model = llm.get_model("bedrock-gpt-oss-120b")
+    response = model.prompt("Say hello", stream=True)
+    text = response.text()
+
+    # Verify
+    assert text == "Hello world!"
+    mock_client.converse_stream.assert_called_once()
