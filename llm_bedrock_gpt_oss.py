@@ -64,7 +64,9 @@ class BedrockGptOss(llm.Model):
             for event in bedrock_response["stream"]:
                 response.response_json["stream"].append(event)
                 if "contentBlockDelta" in event:
-                    yield event["contentBlockDelta"]["delta"]["text"]
+                    delta = event["contentBlockDelta"]["delta"]
+                    if "text" in delta:
+                        yield delta["text"]
             self.set_usage_from_stream(response)
         else:
             bedrock_response = client.converse(**params)
