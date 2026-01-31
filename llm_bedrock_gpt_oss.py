@@ -30,4 +30,30 @@ class BedrockGptOss(llm.Model):
         self.model_id = model_id
 
     def execute(self, prompt, stream, response, conversation):
-        raise NotImplementedError()
+        client = boto3.client("bedrock-runtime")
+
+        messages = [{"role": "user", "content": [{"text": prompt.prompt}]}]
+
+        params = {
+            "modelId": self.model_id,
+            "messages": messages,
+            "inferenceConfig": {"maxTokens": prompt.options.max_tokens},
+        }
+
+        if not stream:
+            bedrock_response = client.converse(**params)
+            response.response_json = bedrock_response
+            yield bedrock_response["output"]["message"]["content"][-1]["text"]
+            self.set_usage(response)
+        else:
+            raise NotImplementedError("Streaming not yet implemented")
+
+    def set_usage(self, response):
+        if not hasattr(response, "set_usage"):
+            return
+        usage = response.response_json.get("usage", {})
+        if usage:
+            response.set_usage(
+                input=usage.get("inputTokens", 0),
+                output=usage.get("outputTokens", 0),
+            )
