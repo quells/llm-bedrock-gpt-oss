@@ -57,3 +57,24 @@ def test_execute_streaming(mock_boto3):
     # Verify
     assert text == "Hello world!"
     mock_client.converse_stream.assert_called_once()
+
+
+@patch("llm_bedrock_gpt_oss.boto3")
+def test_execute_with_system_prompt(mock_boto3):
+    # Setup mock
+    mock_client = MagicMock()
+    mock_boto3.client.return_value = mock_client
+    mock_client.converse.return_value = {
+        "output": {"message": {"content": [{"text": "Ahoy!"}]}},
+        "usage": {"inputTokens": 15, "outputTokens": 3},
+    }
+
+    # Execute with system prompt
+    model = llm.get_model("bedrock-gpt-oss-120b")
+    response = model.prompt("Say hello", system="You are a pirate", stream=False)
+    text = response.text()
+
+    # Verify system prompt was passed
+    call_kwargs = mock_client.converse.call_args[1]
+    assert call_kwargs["system"] == [{"text": "You are a pirate"}]
+    assert text == "Ahoy!"

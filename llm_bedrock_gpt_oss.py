@@ -40,6 +40,9 @@ class BedrockGptOss(llm.Model):
             "inferenceConfig": {"maxTokens": prompt.options.max_tokens},
         }
 
+        if prompt.system:
+            params["system"] = [{"text": prompt.system}]
+
         if stream:
             bedrock_response = client.converse_stream(**params)
             response.response_json = {"stream": []}
