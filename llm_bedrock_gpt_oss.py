@@ -7,7 +7,14 @@ from pydantic import Field
 
 @llm.hookimpl
 def register_models(register):
-    pass
+    register(
+        BedrockGptOss("openai.gpt-oss-120b-1:0"),
+        aliases=("bedrock-gpt-oss-120b",),
+    )
+    register(
+        BedrockGptOss("openai.gpt-oss-20b-1:0"),
+        aliases=("bedrock-gpt-oss-20b",),
+    )
 
 
 class BedrockGptOss(llm.Model):
